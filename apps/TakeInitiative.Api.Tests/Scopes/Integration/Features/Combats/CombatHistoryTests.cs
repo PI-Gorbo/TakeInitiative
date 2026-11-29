@@ -26,7 +26,7 @@ public class CombatHistoryTests : IClassFixture<RecordingHubFixture>
         var added = await fixture.AddAsDm(campaign.Id, combat.Id,
             new { name = "Goblin", count = 2, initiativeRoll = "17", maxHp = "7" });
         fixture.LoginAsUser(Users.DM);
-        var started = (await fixture.Roll(campaign.Id, combat.Id).Ok()).Combat;
+        var started = (await fixture.OpenAndRoll(campaign.Id, combat.Id).Ok()).Combat;
         fixture.LoginAsUser(Users.Player);
         await fixture.AddCombatants(campaign.Id, combat.Id, new { entryId = brynn.Id }).Ok();
         fixture.LoginAsUser(Users.DM);
@@ -43,26 +43,28 @@ public class CombatHistoryTests : IClassFixture<RecordingHubFixture>
         items.Select(i => i.Kind).Should().Equal(
             CombatHistoryKind.Created,
             CombatHistoryKind.CombatantsAdded,
+            CombatHistoryKind.Opened,
             CombatHistoryKind.InitiativeRolled,
             CombatHistoryKind.CombatantsAdded,
             CombatHistoryKind.CombatantEdited,
             CombatHistoryKind.TurnEnded,
             CombatHistoryKind.CombatantRemoved,
             CombatHistoryKind.Finished);
-        items.Select(i => i.Version).Should().Equal(1, 2, 3, 4, 5, 6, 7, 8);
+        items.Select(i => i.Version).Should().Equal(1, 2, 3, 4, 5, 6, 7, 8, 9);
         items.Select(i => i.ActorMemberId).Should().Equal(
-            campaign.DmMemberId, campaign.DmMemberId, campaign.DmMemberId, campaign.PlayerMemberId,
-            campaign.DmMemberId, campaign.DmMemberId, campaign.DmMemberId, campaign.DmMemberId);
+            campaign.DmMemberId, campaign.DmMemberId, campaign.DmMemberId, campaign.DmMemberId,
+            campaign.PlayerMemberId, campaign.DmMemberId, campaign.DmMemberId, campaign.DmMemberId, campaign.DmMemberId);
         items.Should().OnlyContain(i => i.Text.Length > 0 && i.Timestamp != default);
 
         items[0].Text.Should().EndWith("created Goblin Ambush.");
         items[1].Text.Should().EndWith("added Goblin 1 and Goblin 2.");
-        items[2].Text.Should().EndWith("started the combat: Goblin 1 rolled 17 and Goblin 2 rolled 17.")
+        items[2].Text.Should().EndWith("opened the combat.");
+        items[3].Text.Should().EndWith("started the combat: Goblin 1 rolled 17 and Goblin 2 rolled 17.")
             .And.NotContain("rolled 17, Goblin", "a list reads naturally");
-        items[4].Text.Should().EndWith("changed Goblin 1: HP 7 → 2.");
-        items[5].Text.Should().Contain("'s turn.").And.Contain("Next: ");
-        items[6].Text.Should().EndWith("removed Goblin 2.");
-        items[7].Text.Should().EndWith("finished the combat.");
+        items[5].Text.Should().EndWith("changed Goblin 1: HP 7 → 2.");
+        items[6].Text.Should().Contain("'s turn.").And.Contain("Next: ");
+        items[7].Text.Should().EndWith("removed Goblin 2.");
+        items[8].Text.Should().EndWith("finished the combat.");
     }
 
     [Fact]
@@ -75,7 +77,7 @@ public class CombatHistoryTests : IClassFixture<RecordingHubFixture>
         (await fixture.History(campaign.Id, combat.Id)).Status.Should().Be(404, "a Draft does not exist for a player");
 
         fixture.LoginAsUser(Users.DM);
-        await fixture.Roll(campaign.Id, combat.Id).Ok();
+        await fixture.OpenAndRoll(campaign.Id, combat.Id).Ok();
         fixture.LoginAsUser(Users.Player);
         (await fixture.History(campaign.Id, combat.Id)).Status.Should().Be(403);
     }

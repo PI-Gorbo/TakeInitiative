@@ -42,7 +42,7 @@ public class EntryCombatsTests : IClassFixture<RecordingHubFixture>
         (await CombatIds(Users.Player, campaign.Id, goblin.Id)).Should().BeEmpty();
 
         fixture.LoginAsUser(Users.DM);
-        await fixture.Roll(campaign.Id, combat.Id).Ok();
+        await fixture.OpenAndRoll(campaign.Id, combat.Id).Ok();
         var listed = (await Combats(Users.Player, campaign.Id, goblin.Id).Ok()).As<EntryCombatsResponse>().Combats.Single();
         (listed.Combat.Id, listed.SessionNumber).Should().Be((combat.Id, 1));
         listed.Combat.Combatants.Single().Count.Should().Be(2);
@@ -56,7 +56,7 @@ public class EntryCombatsTests : IClassFixture<RecordingHubFixture>
         var combat = await fixture.CreateCombat(campaign.Id, "zanthor ambush");
         await fixture.AddAsDm(campaign.Id, combat.Id, new { entryId = goblin.Id, hidden = true });
         fixture.LoginAsUser(Users.DM);
-        await fixture.Roll(campaign.Id, combat.Id).Ok();
+        await fixture.OpenAndRoll(campaign.Id, combat.Id).Ok();
 
         (await CombatIds(Users.DM, campaign.Id, goblin.Id)).Should().Equal(combat.Id);
         var raw = await Combats(Users.Player, campaign.Id, goblin.Id).Ok();
@@ -72,7 +72,7 @@ public class EntryCombatsTests : IClassFixture<RecordingHubFixture>
         var combat = await fixture.CreateCombat(campaign.Id);
         await fixture.AddAsDm(campaign.Id, combat.Id, new { entryId = gob.Id });
         fixture.LoginAsUser(Users.DM);
-        await fixture.Roll(campaign.Id, combat.Id).Ok();
+        await fixture.OpenAndRoll(campaign.Id, combat.Id).Ok();
 
         fixture.LoginAsUser(Users.DM);
         (await fixture.PostEntryMerge(campaign.Id, gob.Id, goblin.Id)).Should().Succeed();

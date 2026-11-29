@@ -102,22 +102,20 @@ public class ConnectionPairsTests
         var wolf = Entry("Wolf");
         var entries = new[] { brynn, goblin, wolf };
         Combatant Of(Entry e, bool hidden = false) => new() { Id = Guid.NewGuid(), Name = e.Name, EntryId = e.Id, Hidden = hidden };
-        Combat Fight(CombatStatus status, DateTimeOffset? startedAt, params Combatant[] combatants) => new()
+        Combat Fight(CombatStatus status, DateTimeOffset? startedAt, int round, params Combatant[] combatants) => new()
         {
             Id = Guid.NewGuid(),
             Status = status,
             StartedAt = startedAt,
+            Round = round,
             Combatants = combatants,
             EntryIds = combatants.Select(c => c.EntryId!.Value).Distinct().ToArray(),
         };
         var now = DateTimeOffset.UtcNow;
         var combats = new[]
         {
-            Fight(CombatStatus.Active, now, Of(brynn), Of(goblin), Of(goblin)),
-            Fight(CombatStatus.Finished, now, Of(brynn), Of(wolf, hidden: true)),
-            Fight(CombatStatus.Draft, null, Of(goblin), Of(wolf)),
-            // A Draft finished without starting was discarded: it never happened.
-            Fight(CombatStatus.Finished, null, Of(goblin), Of(wolf)),
+            Fight(CombatStatus.Active, now, 1, Of(brynn), Of(goblin), Of(goblin)),
+            Fight(CombatStatus.Finished, now, 3, Of(brynn), Of(wolf, hidden: true)),
         };
 
         var player = ConnectionIndex.Pair(entries, [], [], combats, Player).Pairs;

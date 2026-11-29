@@ -191,7 +191,7 @@ const cardTimeOf = (card: CombatCard) => Date.parse(card.startedAt ?? card.creat
 
 /**
  * Adds or replaces a combat card (18e), from a `combatChanged` push or a write's response.
- * It sits in its session by time; a first roll that moved the combat to another session
+ * It sits in its session by time; opening it, which moves the combat to another session,
  * moves the card, and a session that is not loaded drops it (paging brings it in). Under a
  * filter that shows no cards, nothing changes.
  */

@@ -98,7 +98,7 @@
                 <span
                     :class="[
                         'truncate text-xs',
-                        hit.combat.combat.status === 'Active' ? 'text-gold' : 'text-muted-foreground',
+                        isLiveCombat(hit.combat.combat.status) ? 'text-gold' : 'text-muted-foreground',
                     ]">
                     {{ combatMeta }}
                 </span>
@@ -130,6 +130,7 @@
 <script setup lang="ts">
     import { CalendarDays, ExternalLink, ImageIcon, MessageSquare, ScrollText, Swords } from "lucide-vue-next";
     import type { SearchHit, SearchSectionKey } from "~/utils/api/types";
+    import { isLiveCombat } from "~/utils/combatCard";
     import { ENTRY_KIND_ICONS, mentionCountLabel } from "~/utils/entries";
     import { referenceHitLine } from "~/utils/reference";
     import { combatHitLine, lockLabel, sessionLine } from "~/utils/search";

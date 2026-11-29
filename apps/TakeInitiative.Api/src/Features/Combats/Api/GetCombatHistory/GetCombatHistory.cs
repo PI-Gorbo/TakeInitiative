@@ -23,6 +23,7 @@ public record CombatHistoryResponse
 public enum CombatHistoryKind
 {
     Created,
+    Opened,
     CombatantsAdded,
     CombatantEdited,
     CombatantRemoved,
@@ -92,6 +93,7 @@ public static class CombatHistory
                 CombatantsAdded e => combat!.Apply(e),
                 CombatantEdited e => combat!.Apply(e),
                 CombatantRemoved e => combat!.Apply(e),
+                CombatOpened => combat!.Apply((IEvent<CombatOpened>)@event),
                 InitiativeRolled => combat!.Apply((IEvent<InitiativeRolled>)@event),
                 TurnEnded e => combat!.Apply(e),
                 CombatFinished => combat!.Apply((IEvent<CombatFinished>)@event),
@@ -104,6 +106,7 @@ public static class CombatHistory
                 CombatantsAdded e => (CombatHistoryKind.CombatantsAdded, $"{actor} added {List(e.Combatants.Select(c => c.Name))}."),
                 CombatantEdited e => (CombatHistoryKind.CombatantEdited, Edited(actor, before!.Find(e.CombatantId), e)),
                 CombatantRemoved e => (CombatHistoryKind.CombatantRemoved, $"{actor} removed {NameOf(before!, e.CombatantId)}."),
+                CombatOpened => (CombatHistoryKind.Opened, $"{actor} opened the combat."),
                 InitiativeRolled e => (CombatHistoryKind.InitiativeRolled, Rolled(actor, before!, e)),
                 TurnEnded e => (CombatHistoryKind.TurnEnded, TurnEnded(actor, before!, e)),
                 CombatFinished => (CombatHistoryKind.Finished, $"{actor} finished the combat."),
@@ -126,7 +129,7 @@ public static class CombatHistory
     private static string Rolled(string actor, Combat before, InitiativeRolled e)
     {
         var rolls = List(e.Rolls.Select(r => $"{NameOf(before, r.CombatantId)} rolled {r.Total}"));
-        if (before.Status == CombatStatus.Draft)
+        if (before.IsPreStart)
         {
             return e.Rolls.Length == 0 ? $"{actor} started the combat." : $"{actor} started the combat: {rolls}.";
         }

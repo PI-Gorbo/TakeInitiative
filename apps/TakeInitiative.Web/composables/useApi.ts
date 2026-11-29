@@ -58,6 +58,7 @@ import { postCombatRequest } from "~/utils/api/combat/postCombatRequest";
 import { postCombatantsRequest } from "~/utils/api/combat/postCombatantsRequest";
 import { putCombatantRequest } from "~/utils/api/combat/putCombatantRequest";
 import { deleteCombatantRequest } from "~/utils/api/combat/deleteCombatantRequest";
+import { postCombatOpenRequest } from "~/utils/api/combat/postCombatOpenRequest";
 import { postCombatRollRequest } from "~/utils/api/combat/postCombatRollRequest";
 import { postCombatEndTurnRequest } from "~/utils/api/combat/postCombatEndTurnRequest";
 import { postCombatFinishRequest } from "~/utils/api/combat/postCombatFinishRequest";
@@ -153,6 +154,7 @@ export const useApi = () => {
             addCombatants: postCombatantsRequest($axios),
             putCombatant: putCombatantRequest($axios),
             deleteCombatant: deleteCombatantRequest($axios),
+            open: postCombatOpenRequest($axios),
             roll: postCombatRollRequest($axios),
             endTurn: postCombatEndTurnRequest($axios),
             finish: postCombatFinishRequest($axios),

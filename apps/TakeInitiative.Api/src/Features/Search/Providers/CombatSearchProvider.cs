@@ -114,7 +114,7 @@ public class CombatSearchProvider(ILogger<CombatSearchProvider> logger) : ISearc
             SELECT d.id AS id,
                    m.category AS category,
                    CASE WHEN m.is_combatant THEN m.candidate END AS matched,
-                   CASE d.data ->> 'Status' WHEN 'Active' THEN 0 WHEN 'Draft' THEN 1 ELSE 2 END AS status_rank,
+                   CASE d.data ->> 'Status' WHEN 'Active' THEN 0 WHEN 'Open' THEN 0 WHEN 'Draft' THEN 1 ELSE 2 END AS status_rank,
                    coalesce(d.data ->> 'StartedAt', d.data ->> 'CreatedAt')::timestamptz AS at
             FROM {SearchSql.Table(context.Session, SearchSql.CombatTable)} d
             CROSS JOIN LATERAL (

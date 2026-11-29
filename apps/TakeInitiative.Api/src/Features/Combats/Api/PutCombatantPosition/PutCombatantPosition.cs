@@ -23,12 +23,14 @@ public record PutCombatantPositionRequest
 /// combatant that changed. The turn stays with whoever has it.
 /// <para>
 /// Waiting combatants cannot be placed this way, as the one moved or as the one it goes
-/// after (400): roll them or type an initiative. Dropping a combatant where it already is, or
+/// after (400): roll them or type an initiative. An Open combat is not reordered (409), so a
+/// typed initiative is never overwritten before the roll. Dropping a combatant where it already is, or
 /// after itself, appends nothing.
 /// </para>
 /// </summary>
 public class PutCombatantPosition(IDocumentSession session, IHubContext<CampaignHub> hub) : Endpoint<PutCombatantPositionRequest, CombatResponse>
 {
+    public const string OpenMessage = "Roll initiative before reordering.";
     public const string WaitingMessage = "A waiting combatant has no place in the order yet. Roll it or type an initiative.";
 
     public override void Configure()
@@ -44,6 +46,10 @@ public class PutCombatantPosition(IDocumentSession session, IHubContext<Campaign
         await this.Write(session, hub, campaign, req.CombatId, member, combat =>
         {
             this.RequireDm(member, "Only a DM can reorder the combat.");
+            if (combat.Status == CombatStatus.Open)
+            {
+                ThrowError(OpenMessage, (int)HttpStatusCode.Conflict);
+            }
             var moved = Placed(combat, req.CombatantId);
             if (req.AfterId is { } afterId)
             {

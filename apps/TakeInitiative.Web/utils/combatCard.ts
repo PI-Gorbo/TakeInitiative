@@ -37,6 +37,9 @@ export function cardFromCombat(combat: Combat): CombatCard {
     };
 }
 
+/** Open (the lobby) and Active are live: players see them and may join. */
+export const isLiveCombat = (status: string) => status === "Open" || status === "Active";
+
 /** When a card sits in its session: when the combat started, or was created for a Draft. */
 export const cardTime = (card: Pick<CombatCard, "startedAt" | "createdAt">) =>
     Date.parse(card.startedAt ?? card.createdAt);
@@ -62,9 +65,9 @@ export function mergeStreamItems(notes: readonly SessionNote[], cards: readonly 
     return out;
 }
 
-/** The card's state: "Draft", "Round 3" while live, "3 rounds" once finished, or "Never started". */
+/** The card's state: "Draft", "Open", "Round 3" while live, "3 rounds" once finished, or "Never started". */
 export function cardRoundsLabel(card: Pick<CombatCard, "status" | "round">): string {
-    if (card.status === "Draft") return "Draft";
+    if (card.status === "Draft" || card.status === "Open") return card.status;
     if (card.status === "Active") return `Round ${card.round}`;
     if (card.round === 0) return "Never started";
     return card.round === 1 ? "1 round" : `${card.round} rounds`;
@@ -77,7 +80,7 @@ export const cardCountPrefix = (row: Pick<CombatCardCombatant, "count">) => (row
 export function liveCombatBanner<T extends { status: string; startedAt?: string | null; createdAt: string }>(
     combats: readonly T[] | undefined
 ): { combat: T; more: number } | null {
-    const live = (combats ?? []).filter((c) => c.status === "Active");
+    const live = (combats ?? []).filter((c) => isLiveCombat(c.status));
     if (live.length === 0) return null;
     const newest = live.reduce((a, b) => (cardTime(b) > cardTime(a) ? b : a));
     return { combat: newest, more: live.length - 1 };

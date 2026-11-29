@@ -32,7 +32,7 @@ public class TurnTests : IClassFixture<RecordingHubFixture>
                 combatants.Select(c => (object)new { name = c.Name, initiativeRoll = $"{c.Initiative}" }).ToArray());
         }
         fixture.LoginAsUser(Users.DM);
-        return (campaign, (await fixture.Roll(campaign.Id, combat.Id).Ok()).Combat);
+        return (campaign, (await fixture.OpenAndRoll(campaign.Id, combat.Id).Ok()).Combat);
     }
 
     private static string? TurnName(CombatResponse combat)
@@ -51,7 +51,7 @@ public class TurnTests : IClassFixture<RecordingHubFixture>
             new { name = "Ogre", initiativeRoll = "40" },
             new { name = "Rat", initiativeRoll = "1" });
         fixture.LoginAsUser(Users.DM);
-        var started = (await fixture.Roll(campaign.Id, combat.Id).Ok()).Combat;
+        var started = (await fixture.OpenAndRoll(campaign.Id, combat.Id).Ok()).Combat;
         (started.Status, started.Round, TurnName(started)).Should().Be((CombatStatus.Active, 1, "Ogre"));
 
         fixture.LoginAsUser(Users.Player);

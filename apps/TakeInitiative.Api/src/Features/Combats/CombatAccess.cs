@@ -13,7 +13,7 @@ namespace TakeInitiative.Api.Features.Combats;
 /// <item>Add combatants: DMs, in any status but Finished; a player one combatant a call, from a
 /// Character entry they have claimed, not one already in the combat.</item>
 /// <item>Edit a combatant: DMs every field; a player their own HP, max HP, conditions, and
-/// initiative while it waits.</item>
+/// initiative while the combat is Open or the combatant waits.</item>
 /// <item>Remove a combatant: DMs any; a player their own.</item>
 /// </list>
 /// A Finished combat is read-only: every write is a 409.
@@ -80,7 +80,7 @@ public static class CombatAccess
     /// The fields of <paramref name="after"/> a player may not change on their own combatant,
     /// by name; empty when the edit is allowed. DMs may change everything.
     /// </summary>
-    public static IReadOnlyList<string> ForbiddenChanges(CombatantState before, CombatantState after, Member caller)
+    public static IReadOnlyList<string> ForbiddenChanges(CombatStatus status, CombatantState before, CombatantState after, Member caller)
     {
         if (caller.Role == Role.DM)
         {
@@ -91,8 +91,8 @@ public static class CombatAccess
         if (after.Ac != before.Ac) forbidden.Add("ac");
         if (after.Hidden != before.Hidden) forbidden.Add("hidden");
         if (after.PlayersSee != before.PlayersSee) forbidden.Add("playersSee");
-        // Only a waiting combatant's initiative is theirs to type; a placed one stays put.
-        if (after.Initiative != before.Initiative && before.Initiative is not null) forbidden.Add("initiative");
+        // In the lobby, or while waiting, the initiative is theirs to type; once placed it stays put.
+        if (after.Initiative != before.Initiative && status != CombatStatus.Open && before.Initiative is not null) forbidden.Add("initiative");
         return forbidden;
     }
 }

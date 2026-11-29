@@ -93,6 +93,7 @@ describe("the stream merge", () => {
 describe("card labels", () => {
     it("says the state and the rounds", () => {
         expect(cardRoundsLabel({ status: "Draft", round: 0 })).toBe("Draft");
+        expect(cardRoundsLabel({ status: "Open", round: 0 })).toBe("Open");
         expect(cardRoundsLabel({ status: "Active", round: 2 })).toBe("Round 2");
         expect(cardRoundsLabel({ status: "Finished", round: 1 })).toBe("1 round");
         expect(cardRoundsLabel({ status: "Finished", round: 3 })).toBe("3 rounds");
@@ -118,6 +119,10 @@ describe("the Join combat banner", () => {
         ]);
         expect(banner?.combat.id).toBe("new");
         expect(banner?.more).toBe(1);
+    });
+
+    it("counts an Open combat as live", () => {
+        expect(liveCombatBanner([summary("lobby", "Open", null)])?.combat.id).toBe("lobby");
     });
 
     it("is nothing with no live combat", () => {

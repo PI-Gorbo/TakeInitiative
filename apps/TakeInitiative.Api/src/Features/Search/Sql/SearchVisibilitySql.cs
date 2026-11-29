@@ -65,12 +65,12 @@ public static class SearchVisibilitySql
 
     /// <summary>
     /// <see cref="CombatView.CanSee(Combat, Member)"/>: a DM sees every combat of the
-    /// campaign, Drafts included; a player one that has started (<c>StartedAt</c> set), so a
-    /// Draft, and a Draft discarded without starting, never match for them (18a.4).
+    /// campaign, Drafts included; a player one <see cref="Combat.SeenByPlayers"/>, so a Draft,
+    /// a discarded Draft, and one finished before the roll never match for them (18a.4).
     /// </summary>
     public static string Combats(Member viewer) => viewer.Role == Role.DM
         ? "(true)"
-        : "(d.data ->> 'StartedAt' IS NOT NULL)";
+        : "(d.data ->> 'StartedAt' IS NOT NULL AND (d.data ->> 'Status' <> 'Finished' OR (d.data ->> 'Round')::int > 0))";
 
     /// <summary>
     /// <see cref="CombatView.CanSee(Combatant, Member)"/>: a DM sees every combatant; a

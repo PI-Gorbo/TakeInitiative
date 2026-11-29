@@ -36,7 +36,7 @@ public class PostCombatEndTurnRequestValidator : Validator<PostCombatEndTurnRequ
 /// <item>DMs end any turn; a player ends the turn of a combatant they own (403 otherwise). A
 /// combatant the player cannot see answers the same 409 as a stale turn, so a hidden
 /// combatant's turn does not leak.</item>
-/// <item>A Draft has no turn: 409.</item>
+/// <item>A Draft or an Open combat has no turn: 409.</item>
 /// </list>
 /// </summary>
 public class PostCombatEndTurn(IDocumentSession session, IHubContext<CampaignHub> hub) : Endpoint<PostCombatEndTurnRequest, CombatResponse>
@@ -55,7 +55,7 @@ public class PostCombatEndTurn(IDocumentSession session, IHubContext<CampaignHub
 
         await this.Write(session, hub, campaign, req.CombatId, member, combat =>
         {
-            if (combat.Status == CombatStatus.Draft)
+            if (combat.IsPreStart)
             {
                 ThrowError("This combat hasn't started yet.", StatusCodes.Status409Conflict);
             }

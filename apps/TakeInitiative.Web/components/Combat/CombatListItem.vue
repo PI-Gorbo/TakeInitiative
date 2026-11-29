@@ -6,7 +6,7 @@
         <span
             :class="[
                 'flex size-9 shrink-0 items-center justify-center rounded-md',
-                combat.status === 'Active'
+                isLiveCombat(combat.status)
                     ? 'bg-gold/15 text-gold'
                     : 'bg-muted text-muted-foreground',
             ]"
@@ -17,7 +17,7 @@
             <span class="flex min-w-0 items-center gap-2">
                 <span class="truncate font-medium">{{ combat.name }}</span>
                 <span
-                    v-if="combat.status === 'Active'"
+                    v-if="isLiveCombat(combat.status)"
                     class="shrink-0 rounded-full bg-gold px-1.5 text-xs font-semibold text-gold-foreground"
                     >Live</span
                 >
@@ -38,6 +38,7 @@
     import { Swords } from "lucide-vue-next";
     import type { CombatSummary } from "~/utils/api/types";
     import { combatSummaryLine } from "~/utils/combat";
+    import { isLiveCombat } from "~/utils/combatCard";
 
     defineProps<{ campaignId: string; combat: CombatSummary }>();
 </script>

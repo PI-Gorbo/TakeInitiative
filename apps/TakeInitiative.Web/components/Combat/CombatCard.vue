@@ -9,7 +9,7 @@
         <div
             :class="[
                 'flex items-start gap-3 rounded-md border px-3 py-2',
-                card.status === 'Active' ? 'border-gold/60 bg-gold/5' : 'bg-muted/30',
+                isLiveCombat(card.status) ? 'border-gold/60 bg-gold/5' : 'bg-muted/30',
             ]">
             <div class="flex min-w-0 flex-1 flex-col gap-1 text-sm">
                 <p class="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
@@ -39,7 +39,7 @@
                     >
                     <span class="text-muted-foreground">{{ cardRoundsLabel(card) }}</span>
                     <span
-                        v-if="card.status === 'Active'"
+                        v-if="isLiveCombat(card.status)"
                         class="self-center rounded-full bg-gold px-1.5 text-xs font-semibold text-gold-foreground"
                         >Live</span
                     >
@@ -90,7 +90,7 @@
     import { ChevronRight } from "lucide-vue-next";
     import type { CombatCard } from "~/utils/api/types";
     import { entryHref } from "~/utils/article";
-    import { cardCountPrefix, cardRoundsLabel } from "~/utils/combatCard";
+    import { cardCountPrefix, cardRoundsLabel, isLiveCombat } from "~/utils/combatCard";
     import type { EntryDirectory } from "~/utils/entries";
     import { resolveEntry } from "~/utils/entries";
 

@@ -40,7 +40,7 @@ export const getCombatsQueryKey = (
 
 /**
  * The combats the viewer can see, newest first: the Combat tab reads them all; 18e's
- * banner reads `{ status: ["Active"] }`. Pushes keep every loaded list current.
+ * banner reads `{ status: ["Open", "Active"] }`. Pushes keep every loaded list current.
  */
 export const getCombatsQuery = (
     campaignId: RefOrGetter<string | null>,
@@ -199,10 +199,9 @@ export const createCombatMutation = () =>
     combatMutation(useApi().combat.create);
 export const addCombatantsMutation = () =>
     combatMutation(useApi().combat.addCombatants);
-export const putCombatantMutation = () =>
-    combatMutation(useApi().combat.putCombatant);
 export const deleteCombatantMutation = () =>
     combatMutation(useApi().combat.deleteCombatant);
+export const openCombatMutation = () => combatMutation(useApi().combat.open);
 export const rollCombatMutation = () => combatMutation(useApi().combat.roll);
 export const finishCombatMutation = () =>
     combatMutation(useApi().combat.finish);

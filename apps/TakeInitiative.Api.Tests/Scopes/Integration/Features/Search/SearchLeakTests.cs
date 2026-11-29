@@ -536,6 +536,22 @@ public class SearchLeakTests(AuthenticatedWebAppWithDatabaseFixture fixture)
         Nothing(await Search(world, Users.Player, Token));
     }
 
+    [Fact]
+    public async Task ACombatFinishedBeforeTheRoll_IsFoundByTheDms_AndByNoPlayer()
+    {
+        CombatTestKit.UseRealDice(fixture);
+        var world = await NewWorld("Leak: unrolled combat");
+        var combat = await fixture.CreateCombat(world.Id, $"The {Token} lobby");
+        fixture.LoginAsUser(Users.DM);
+        await fixture.OpenCombat(world.Id, combat.Id).Ok();
+        OneCombat(await Search(world, Users.Player, Token), combat.Id).Combat.Status.Should().Be(CombatStatus.Open);
+
+        fixture.LoginAsUser(Users.DM);
+        await fixture.Finish(world.Id, combat.Id).Ok();
+        OneCombat(await Search(world, Users.DM, Token), combat.Id).Combat.Status.Should().Be(CombatStatus.Finished);
+        Nothing(await Search(world, Users.Player, Token));
+    }
+
     // 18. A hidden combatant's name finds nothing for a player, and is not in their card.
 
     [Fact]

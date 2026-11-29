@@ -59,6 +59,50 @@ public class CombatLeakTests : IClassFixture<RecordingHubFixture>
     }
 
     [Fact]
+    public async Task AnOpenCombat_ReachesPlayers()
+    {
+        var campaign = await TestCampaign.Create(fixture, "Leak open");
+        var combat = await fixture.CreateCombat(campaign.Id, "Bridge lobby");
+        var mark = fixture.Hub.Messages.Count;
+        fixture.LoginAsUser(Users.DM);
+        await fixture.OpenCombat(campaign.Id, combat.Id).Ok();
+
+        fixture.LoginAsUser(Users.Player);
+        (await fixture.GetCombats(campaign.Id)).As<GetCombatsResponse>().Combats.Select(c => (c.Id, c.Status))
+            .Should().Equal((combat.Id, CombatStatus.Open));
+        (await WhatThePlayerGot(campaign, combat.Id, mark)).Should().Contain("Bridge lobby", "opening pushes it to the players");
+    }
+
+    [Fact]
+    public async Task ACombatFinishedBeforeTheRoll_IsGoneForPlayers_LikeADiscardedDraft()
+    {
+        var campaign = await TestCampaign.Create(fixture, "Leak unrolled");
+        var combat = await fixture.CreateCombat(campaign.Id, "quorlax lobby");
+        fixture.LoginAsUser(Users.DM);
+        await fixture.OpenCombat(campaign.Id, combat.Id).Ok();
+        var mark = fixture.Hub.Messages.Count;
+        await fixture.Finish(campaign.Id, combat.Id).Ok();
+
+        fixture.LoginAsUser(Users.Player);
+        (await fixture.GetCombat(campaign.Id, combat.Id)).Status.Should().Be(404);
+        (await fixture.GetCombats(campaign.Id)).As<GetCombatsResponse>().Combats.Should().BeEmpty();
+        var stream = await fixture.GetSessionStream(campaign.Id);
+        stream.Should().Succeed();
+        stream.Value.Sessions.Should().OnlyContain(s => s.Combats.Length == 0);
+        // They saw the lobby, so the finish reaches them once; after it, their reads find nothing.
+        var toPlayer = fixture.Hub.Messages.Skip(mark)
+            .Where(m => m.Groups.Contains(CampaignGroups.Member(campaign.PlayerMemberId))).ToList();
+        toPlayer.Should().ContainSingle();
+        JsonSerializer.Serialize(toPlayer[0].Payload, Web).Should().Contain("\"status\":\"Finished\"");
+        var afterFinish = fixture.Hub.Messages.Count;
+        (await WhatThePlayerGot(campaign, combat.Id, afterFinish)).Should().NotContainEquivalentOf("quorlax");
+
+        fixture.LoginAsUser(Users.DM);
+        (await fixture.GetCombat(campaign.Id, combat.Id).Ok()).Combat.Status.Should().Be(CombatStatus.Finished);
+        (await fixture.GetCombats(campaign.Id)).As<GetCombatsResponse>().Combats.Select(c => c.Id).Should().Equal(combat.Id);
+    }
+
+    [Fact]
     public async Task AHiddenCombatant_ItsNameHpAcInitiativeAndCount_NeverReachAPlayer()
     {
         var campaign = await TestCampaign.Create(fixture, "Leak hidden");
@@ -201,7 +245,7 @@ public class CombatLeakTests : IClassFixture<RecordingHubFixture>
         var mark = fixture.Hub.Messages.Count;
 
         fixture.LoginAsUser(Users.DM);
-        var started = (await fixture.Roll(campaign.Id, combat.Id)).Combat;
+        var started = (await fixture.OpenAndRoll(campaign.Id, combat.Id)).Combat;
         started.Combatants.Single(c => c.Id == zanthor.Id).Initiative.Should().BeInRange(72, 75, "the DM sees it rolled");
 
         var got = await WhatThePlayerGot(campaign, combat.Id, mark);
@@ -220,7 +264,7 @@ public class CombatLeakTests : IClassFixture<RecordingHubFixture>
             new { name = "zanthor", hidden = true, initiativeRoll = "10" });
         var zanthor = added.Combatants.Single(c => c.Name == "zanthor");
         fixture.LoginAsUser(Users.DM);
-        var started = (await fixture.Roll(campaign.Id, combat.Id)).Combat;
+        var started = (await fixture.OpenAndRoll(campaign.Id, combat.Id)).Combat;
         var mark = fixture.Hub.Messages.Count;
 
         fixture.LoginAsUser(Users.DM);

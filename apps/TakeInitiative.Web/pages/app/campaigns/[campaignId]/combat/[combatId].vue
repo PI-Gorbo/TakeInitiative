@@ -1,9 +1,10 @@
 <template>
     <div class="flex min-h-full w-full flex-col">
         <!-- A combat (18c.4, design §8, mobile first): the header with the DM's actions,
-             the initiative order, the waiting combatants, and the End turn bar at the
-             bottom. Every write and push lands in the cache (18c.6). Tapping a combatant
-             opens its sheet (18d), and a DM drags rows to reorder and opens the history.
+             the initiative order, the waiting combatants (or, while Open, the lobby:
+             player characters and everyone else), and the End turn bar at the bottom.
+             Every write and push lands in the cache (18c.6). Tapping a combatant opens
+             its sheet (18d), and a DM drags rows to reorder and opens the history.
              ✎ in the bar opens the slim composer (18e). -->
         <PageContainer class="flex flex-1 flex-col gap-4 px-3 py-3 md:px-4">
             <NuxtLink
@@ -47,7 +48,7 @@
                                 <span
                                     :class="[
                                         'rounded-full px-2 py-0.5 text-xs font-semibold',
-                                        combat.status === 'Active'
+                                        isLiveCombat(combat.status)
                                             ? 'bg-gold text-gold-foreground'
                                             : 'border text-muted-foreground',
                                     ]"
@@ -99,6 +100,7 @@
                     <div
                         v-if="
                             actions.add ||
+                            actions.open ||
                             actions.roll ||
                             actions.addMyCharacter ||
                             actions.rollMine
@@ -119,6 +121,16 @@
                             :campaignId="campaignId"
                             :combat="combat"
                             :memberId="viewer.memberId" />
+                        <Button
+                            v-if="actions.open"
+                            class="h-11 gap-2 md:h-9"
+                            :disabled="open.isPending.value"
+                            @click="openCombat">
+                            <DoorOpen
+                                class="size-4"
+                                aria-hidden="true" />
+                            Open combat
+                        </Button>
                         <Button
                             v-if="actions.roll"
                             class="h-11 gap-2 md:h-9"
@@ -142,7 +154,29 @@
                     </div>
                 </header>
 
+                <template v-if="combat.status === 'Open'">
+                    <CombatWaitingList
+                        :campaignId="campaignId"
+                        title="Player characters"
+                        :combatants="lobby.players"
+                        :canOpen="canOpen"
+                        :canEditInitiative="canType"
+                        @open="(id) => (sheetCombatantId = id)"
+                        @initiative="setInitiative" />
+                    <CombatWaitingList
+                        :campaignId="campaignId"
+                        title="Everyone else"
+                        :combatants="lobby.others"
+                        :canOpen="canOpen"
+                        @open="(id) => (sheetCombatantId = id)" />
+                    <p
+                        v-if="combat.combatants.length === 0"
+                        class="rounded-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
+                        {{ emptyOrderText }}
+                    </p>
+                </template>
                 <CombatInitiativeList
+                    v-else
                     :campaignId="campaignId"
                     :combatants="split.ordered"
                     :turnCombatantId="combat.turnCombatantId"
@@ -158,6 +192,7 @@
                 </CombatInitiativeList>
 
                 <CombatWaitingList
+                    v-if="combat.status !== 'Open'"
                     :campaignId="campaignId"
                     :combatants="split.waiting"
                     :canOpen="canOpen"
@@ -231,7 +266,9 @@
                         {{
                             combat?.status === "Draft"
                                 ? "It never started, so only the DMs will see it, under Finished."
-                                : "Nobody can change it after this. It stays in its session for everyone to read."
+                                : combat?.status === "Open"
+                                  ? "It was never rolled, so players will no longer see it. Only the DMs will, under Finished."
+                                  : "Nobody can change it after this. It stays in its session for everyone to read."
                         }}
                     </DialogDescription>
                 </DialogHeader>
@@ -260,6 +297,7 @@
     import {
         ChevronLeft,
         Dices,
+        DoorOpen,
         Flag,
         History,
         MoreHorizontal,
@@ -272,18 +310,22 @@
     import type { Combat, Combatant } from "~/utils/api/types";
     import {
         canOpenSheet,
+        canTypeInitiative,
         combatActions,
         combatStatusLabel,
         combatantCountLabel,
+        lobbyCombatants,
         splitCombatants,
         withMovedCombatant,
     } from "~/utils/combat";
+    import { isLiveCombat } from "~/utils/combatCard";
     import { getCampaignQuery } from "~/utils/queries/campaign";
     import {
         endTurnMutation,
         finishCombatMutation,
         getCombatQuery,
         getCombatQueryKey,
+        openCombatMutation,
         putCombatantPositionMutation,
         rollCombatMutation,
     } from "~/utils/queries/combats";
@@ -319,6 +361,7 @@
             ? combatActions(combat.value, viewer.value)
             : {
                   add: false,
+                  open: false,
                   roll: null,
                   finish: false,
                   addMyCharacter: false,
@@ -329,13 +372,18 @@
     const split = computed(() =>
         splitCombatants(combat.value ?? { combatants: [] })
     );
+    const lobby = computed(() =>
+        lobbyCombatants(combat.value ?? { combatants: [] })
+    );
 
     const emptyOrderText = computed(() => {
         if (!combat.value) return "";
         if (combat.value.status === "Draft")
             return combat.value.combatants.length === 0
-                ? "Add combatants, then start the combat to roll initiative."
-                : "Start the combat to roll everyone's initiative.";
+                ? "Add combatants, then open the combat so players can join."
+                : "Open the combat so players can join and type their initiative.";
+        if (combat.value.status === "Open")
+            return "Nobody is in the combat yet.";
         if (combat.value.status === "Finished")
             return "Nobody rolled initiative in this combat.";
         return "Nobody has rolled initiative yet.";
@@ -372,6 +420,19 @@
         }
     );
 
+    const open = openCombatMutation();
+    async function openCombat() {
+        try {
+            await open.mutateAsync({
+                campaignId: campaignId.value,
+                combatId: combatId.value,
+            });
+        } catch (err) {
+            toast.error(apiErrorMessage(err, "Could not open the combat."));
+        }
+    }
+
+    const queryClient = useQueryClient();
     const roll = rollCombatMutation();
     async function rollInitiative() {
         try {
@@ -382,6 +443,20 @@
         } catch (err) {
             toast.error(apiErrorMessage(err, "Could not roll initiative."));
         }
+    }
+
+    // A player types what they rolled at the table, until the DM rolls. It saves through
+    // the sheet's queue, so the two never race.
+    const canType = (c: Combatant) =>
+        !!combat.value && canTypeInitiative(combat.value, c, viewer.value);
+    const saveCombatant = useCombatantSave();
+    function setInitiative(combatantId: string, initiative: number | null) {
+        const c = combat.value?.combatants.find((x) => x.id === combatantId);
+        if (c)
+            saveCombatant(campaignId.value, combatId.value, c, (e) => ({
+                ...e,
+                initiative,
+            }));
     }
 
     const endTurn = endTurnMutation();
@@ -403,7 +478,6 @@
 
     // Drag, the handle's arrow keys, or Move up / Move down (18d.6). The row stays where
     // it was dropped while the server places it.
-    const queryClient = useQueryClient();
     const position = putCombatantPositionMutation();
     async function reorderCombatant(
         combatantId: string,

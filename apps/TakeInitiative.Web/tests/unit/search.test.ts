@@ -350,6 +350,7 @@ describe("hitTarget", () => {
         expect(combatHitLine({ status: "Active", round: 3 }, 12)).toBe("Live · Round 3");
         expect(combatHitLine({ status: "Finished", round: 5 }, 12)).toBe("S12 · Finished");
         expect(combatHitLine({ status: "Draft", round: 0 }, 13)).toBe("S13 · Draft");
+        expect(combatHitLine({ status: "Open", round: 0 }, 13)).toBe("Live · Open");
     });
 
     it("reads ?session= back", () => {

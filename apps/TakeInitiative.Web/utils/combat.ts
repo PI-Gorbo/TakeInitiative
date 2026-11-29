@@ -14,6 +14,7 @@ import type {
     HpBand,
     PlayersSee,
 } from "./api/types";
+import { isLiveCombat } from "./combatCard";
 import { resolveEntry, type EntryDirectory, type EntryViewer } from "./entries";
 
 /** The API's limits (18a.1). */
@@ -153,6 +154,18 @@ export function splitCombatants(combat: Pick<Combat, "combatants">): {
     return { ordered, waiting };
 }
 
+/** The lobby (an Open combat): the player characters, then everyone else, in the server's order. */
+export function lobbyCombatants(combat: Pick<Combat, "combatants">): {
+    players: Combatant[];
+    others: Combatant[];
+} {
+    const players: Combatant[] = [];
+    const others: Combatant[] = [];
+    for (const c of combat.combatants)
+        (c.ownerMemberId != null ? players : others).push(c);
+    return { players, others };
+}
+
 /** A row's element id, so the list can scroll the turn into view. */
 export const combatantRowId = (combatantId: string) =>
     `combatant-${combatantId}`;
@@ -220,12 +233,11 @@ export const PLAYERS_SEE_LABELS = {
 
 // ── Labels ───────────────────────────────────────────────────────────────────
 
-/** `Draft`, `Round 3` or `Finished`. */
+/** `Draft`, `Open`, `Round 3` or `Finished`. */
 export function combatStatusLabel(
     combat: Pick<Combat, "status" | "round">
 ): string {
-    if (combat.status === "Draft") return "Draft";
-    if (combat.status === "Finished") return "Finished";
+    if (combat.status !== "Active") return combat.status;
     return `Round ${combat.round}`;
 }
 
@@ -236,12 +248,13 @@ export const combatantCountLabel = (count: number) =>
           ? "1 combatant"
           : `${count} combatants`;
 
-/** A list row's second line: "Round 3 · 6 combatants", "3 rounds · 6 combatants". */
+/** A list row's second line: "Round 3 · 6 combatants", "Open · 6 combatants", "3 rounds · 6 combatants". */
 export function combatSummaryLine(
     summary: Pick<CombatSummary, "status" | "round" | "combatantCount">
 ): string {
     const count = combatantCountLabel(summary.combatantCount);
     if (summary.status === "Active") return `Round ${summary.round} · ${count}`;
+    if (summary.status === "Open") return `Open · ${count}`;
     if (summary.status === "Finished" && summary.round > 0)
         return `${summary.round === 1 ? "1 round" : `${summary.round} rounds`} · ${count}`;
     if (summary.status === "Finished") return `Never started · ${count}`;
@@ -289,11 +302,11 @@ export function endTurnState(
     };
 }
 
-/** The DM's Roll button: "Start combat" on a Draft, "Roll 2 waiting" later, or none. */
+/** The DM's Roll button: "Roll initiative" while Open, "Roll 2 waiting" once Active, or none. */
 export function rollLabel(
     combat: Pick<Combat, "status" | "combatants">
 ): string | null {
-    if (combat.status === "Draft") return "Start combat";
+    if (combat.status === "Open") return "Roll initiative";
     if (combat.status !== "Active") return null;
     const waiting = combat.combatants.filter((c) => c.waiting).length;
     return waiting > 0 ? `Roll ${waiting} waiting` : null;
@@ -302,13 +315,15 @@ export function rollLabel(
 export type CombatActions = {
     /** A DM's Add (the `@Goblin ×4` dialog). */
     add: boolean;
+    /** A DM's Open combat, on a Draft. */
+    open: boolean;
     /** A DM's Roll, labelled; null when there is nothing to roll. */
     roll: string | null;
     /** A DM's Finish (or discard, on a Draft). */
     finish: boolean;
     /** A player's Add my character. */
     addMyCharacter: boolean;
-    /** A player's Roll my initiative, while their combatant waits. */
+    /** A player's Roll my initiative, while their combatant waits in an Active combat. */
     rollMine: boolean;
     endTurn: EndTurnState | null;
 };
@@ -317,13 +332,14 @@ export function combatActions(
     combat: Combat,
     viewer: EntryViewer
 ): CombatActions {
-    const open = combat.status !== "Finished";
+    const editable = combat.status !== "Finished";
     const active = combat.status === "Active";
     return {
-        add: viewer.isDm && open,
+        add: viewer.isDm && editable,
+        open: viewer.isDm && combat.status === "Draft",
         roll: viewer.isDm ? rollLabel(combat) : null,
-        finish: viewer.isDm && open,
-        addMyCharacter: !viewer.isDm && active,
+        finish: viewer.isDm && editable,
+        addMyCharacter: !viewer.isDm && isLiveCombat(combat.status),
         rollMine:
             !viewer.isDm &&
             active &&
@@ -367,7 +383,7 @@ const newest =
     (a: CombatSummary, b: CombatSummary) =>
         (at(b) ?? b.createdAt).localeCompare(at(a) ?? a.createdAt);
 
-/** Live, Drafts (DMs only) and Finished, newest first (18c.3). */
+/** Live (Open and Active), Drafts (DMs only) and Finished, newest first (18c.3). */
 export function groupCombats(
     summaries: readonly CombatSummary[],
     isDm: boolean
@@ -379,7 +395,9 @@ export function groupCombats(
     const of = (status: CombatStatus) =>
         summaries.filter((s) => s.status === status);
     return {
-        live: of("Active").sort(newest((s) => s.startedAt)),
+        live: summaries
+            .filter((s) => isLiveCombat(s.status))
+            .sort(newest((s) => s.startedAt)),
         drafts: isDm ? of("Draft").sort(newest((s) => s.createdAt)) : [],
         finished: of("Finished").sort(newest((s) => s.finishedAt)),
     };
@@ -408,7 +426,7 @@ export function upsertCombatSummary(
 /**
  * A write's response as a list summary, from the one already listed: the response has
  * no session number. Null when there is none to build on, or the combat moved session
- * (its first roll), and the caller reads the list again.
+ * (opening it, or its first roll), and the caller reads the list again.
  */
 export function summaryFromCombat(
     combat: Combat,
@@ -627,7 +645,7 @@ export type CombatantSheetFields = {
     conditions: boolean;
     /** Name, AC, PlayersSee and Hidden. */
     dmFields: boolean;
-    /** Initiative: a DM always, the owner while it waits. */
+    /** Initiative: a DM always, the owner while the combat is Open or it waits. */
     initiative: boolean;
     /** Move up / Move down: a DM, on a placed combatant. */
     move: boolean;
@@ -647,6 +665,18 @@ export function canOpenSheet(
     return viewer.isDm || sameId(combatant.ownerMemberId, viewer.memberId);
 }
 
+/** A player types their own initiative in the lobby, until the DM rolls. */
+export function canTypeInitiative(
+    combat: Pick<Combat, "status">,
+    combatant: Pick<Combatant, "ownerMemberId">,
+    viewer: EntryViewer
+): boolean {
+    return (
+        combat.status === "Open" &&
+        sameId(combatant.ownerMemberId, viewer.memberId)
+    );
+}
+
 /** What the sheet shows the viewer (18d.4). */
 export function combatantSheetFields(
     combat: Pick<Combat, "status">,
@@ -659,8 +689,9 @@ export function combatantSheetFields(
         hp: true,
         conditions: true,
         dmFields: dm,
-        initiative: dm || combatant.waiting,
-        move: dm && !combatant.waiting,
+        initiative: dm || combatant.waiting || combat.status === "Open",
+        // The lobby shows no order, and a move would overwrite a typed initiative.
+        move: dm && !combatant.waiting && combat.status !== "Open",
         remove: dm,
     };
 }

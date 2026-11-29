@@ -8,7 +8,7 @@ namespace TakeInitiative.Api.Features.Combats;
 public record GetCombatsRequest
 {
     public Guid CampaignId { get; init; }
-    /// <summary>A comma list of <c>Draft</c>, <c>Active</c> and <c>Finished</c>. Omit it for every status.</summary>
+    /// <summary>A comma list of <c>Draft</c>, <c>Open</c>, <c>Active</c> and <c>Finished</c>. Omit it for every status.</summary>
     public string? Status { get; init; }
 }
 
@@ -18,7 +18,7 @@ public class GetCombatsRequestValidator : Validator<GetCombatsRequest>
     {
         RuleFor(x => x.Status)
             .Must(status => GetCombats.ParseStatuses(status) is not null)
-            .WithMessage("status is a comma list of Draft, Active and Finished.");
+            .WithMessage("status is a comma list of Draft, Open, Active and Finished.");
     }
 }
 
@@ -67,7 +67,7 @@ public class GetCombats(IDocumentSession session) : Endpoint<GetCombatsRequest, 
         var query = session.Query<Combat>().Where(c => c.CampaignId == req.CampaignId);
         if (member.Role != Role.DM)
         {
-            query = query.Where(c => c.StartedAt != null);
+            query = query.Where(Combat.SeenByPlayers);
         }
         var combats = await query.OrderByDescending(c => c.CreatedAt).ToListAsync(ct);
 

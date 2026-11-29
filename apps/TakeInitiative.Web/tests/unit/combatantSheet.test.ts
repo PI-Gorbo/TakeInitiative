@@ -287,6 +287,11 @@ describe("who sees what in the sheet", () => {
         );
     });
 
+    it("gives a DM no Move in the lobby", () => {
+        const k = combat([monster], { status: "Open" });
+        expect(combatantSheetFields(k, monster, dm)?.move).toBe(false);
+    });
+
     it("gives a player HP, conditions and, while it waits, initiative", () => {
         expect(combatantSheetFields(combat([mine]), mine, player)).toEqual({
             hp: true,
@@ -299,6 +304,11 @@ describe("who sees what in the sheet", () => {
         const waiting = { ...mine, waiting: true, initiative: null };
         expect(
             combatantSheetFields(combat([waiting]), waiting, player)?.initiative
+        ).toBe(true);
+        // In the lobby a placed initiative stays theirs to correct until the DM rolls.
+        expect(
+            combatantSheetFields(combat([mine], { status: "Open" }), mine, player)
+                ?.initiative
         ).toBe(true);
         expect(combatantSheetFields(combat([theirs]), theirs, player)).toBe(
             null

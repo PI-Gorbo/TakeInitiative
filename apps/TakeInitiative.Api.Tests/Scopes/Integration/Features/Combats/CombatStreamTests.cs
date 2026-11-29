@@ -58,7 +58,7 @@ public class CombatStreamTests : IClassFixture<RecordingHubFixture>
             new { entryId = goblin.Id, count = 4 },
             new { name = "Bandit" });
         fixture.LoginAsUser(Users.DM);
-        await fixture.Roll(campaign.Id, combat.Id).Ok();
+        await fixture.OpenAndRoll(campaign.Id, combat.Id).Ok();
 
         var dmCard = (await Stream(Users.DM, campaign.Id)).Single().Combats.Single();
         dmCard.Status.Should().Be(CombatStatus.Active);
@@ -106,7 +106,7 @@ public class CombatStreamTests : IClassFixture<RecordingHubFixture>
         await fixture.AddAsDm(campaign.Id, combat.Id, new { name = "Goblin", initiativeRoll = "10" });
         fixture.LoginAsUser(Users.DM);
         (await fixture.PostStartSession(campaign.Id, 2)).Should().Succeed();
-        await fixture.Roll(campaign.Id, combat.Id).Ok();
+        await fixture.OpenAndRoll(campaign.Id, combat.Id).Ok();
 
         var sessions = await Stream(Users.Player, campaign.Id);
         sessions.Select(s => (s.Session.Number, s.Combats.Length)).Should().Equal((1, 0), (2, 1));
