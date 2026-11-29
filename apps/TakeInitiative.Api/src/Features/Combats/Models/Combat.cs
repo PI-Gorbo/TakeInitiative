@@ -1,3 +1,5 @@
+using System.Linq.Expressions;
+using System.Text.Json.Serialization;
 using JasperFx.Events;
 
 namespace TakeInitiative.Api.Features.Combats;
@@ -14,11 +16,11 @@ public record Combat
 {
     public Guid Id { get; init; }
     public Guid CampaignId { get; init; }
-    /// <summary>Where the combat is a card. The first roll moves a Draft to the current session (18b).</summary>
+    /// <summary>Where the combat is a card. Opening, then the first roll, move it to the current session.</summary>
     public Guid SessionId { get; init; }
     public string Name { get; init; } = "";
     public CombatStatus Status { get; init; }
-    /// <summary>0 while Draft; 1 from the first roll.</summary>
+    /// <summary>0 until rolled; 1 from the first roll.</summary>
     public int Round { get; init; }
     public Guid? TurnCombatantId { get; init; }
     public IReadOnlyList<Combatant> Combatants { get; init; } = [];
@@ -29,12 +31,26 @@ public record Combat
     public Guid[] EntryIds { get; init; } = [];
     public Guid CreatedByMemberId { get; init; }
     public DateTimeOffset CreatedAt { get; init; }
-    /// <summary>Set by the first roll. Players see a combat only from then (18a.4).</summary>
+    /// <summary>Set when the combat is opened. Players see a combat only from then (18a.4), see <see cref="SeenByPlayers"/>.</summary>
     public DateTimeOffset? StartedAt { get; init; }
     public DateTimeOffset? FinishedAt { get; init; }
 
     public const int NameMaxLength = 100;
     public const int MaxCombatants = 50;
+
+    /// <summary>
+    /// Players see a combat once it is opened, unless it was finished before the roll: that,
+    /// like a discarded Draft, never happened (18a.4). An expression, so Marten queries use it too.
+    /// </summary>
+    public static readonly Expression<Func<Combat, bool>> SeenByPlayers =
+        c => c.StartedAt != null && (c.Status != CombatStatus.Finished || c.Round > 0);
+    private static readonly Func<Combat, bool> seenByPlayers = SeenByPlayers.Compile();
+    [JsonIgnore]
+    public bool IsSeenByPlayers => seenByPlayers(this);
+
+    /// <summary>Not started yet: no turn, and the next roll starts it.</summary>
+    [JsonIgnore]
+    public bool IsPreStart => Status is CombatStatus.Draft or CombatStatus.Open;
 
     public Combatant? Find(Guid combatantId) => Combatants.FirstOrDefault(c => c.Id == combatantId);
 
@@ -73,9 +89,18 @@ public record Combat
         return passed.WithCombatants(Combatants.Where(c => c.Id != e.CombatantId).ToList());
     }
 
+    /// <summary>Opening: players see it from here, in round 0 with no turn until the first roll.</summary>
+    public Combat Apply(IEvent<CombatOpened> @event) => this with
+    {
+        Status = CombatStatus.Open,
+        StartedAt = @event.Timestamp,
+        SessionId = @event.Data.SessionId ?? SessionId,
+    };
+
     /// <summary>
     /// 18b's roll, projected here so a started combat can be read and redacted. The first roll
-    /// starts a Draft; later rolls slot in the late joiners and leave the turn where it is.
+    /// starts an Open combat (or, in streams from before opening, a Draft); later rolls slot in
+    /// the late joiners and leave the turn where it is.
     /// </summary>
     public Combat Apply(IEvent<InitiativeRolled> @event)
     {
@@ -83,13 +108,13 @@ public record Combat
         var rolled = WithCombatants(Combatants
             .Select(c => rolls.TryGetValue(c.Id, out var total) ? c with { Initiative = total } : c)
             .ToList());
-        if (Status == CombatStatus.Draft)
+        if (IsPreStart)
         {
             rolled = rolled with
             {
                 Status = CombatStatus.Active,
                 Round = 1,
-                StartedAt = @event.Timestamp,
+                StartedAt = StartedAt ?? @event.Timestamp,
                 SessionId = @event.Data.SessionId ?? SessionId,
             };
         }
@@ -99,7 +124,7 @@ public record Combat
     /// <summary>End turn (18b.2): the event says where the turn went and in which round.</summary>
     public Combat Apply(TurnEnded e) => this with { TurnCombatantId = e.ToCombatantId, Round = e.Round };
 
-    /// <summary>Finish (18b.5): read-only from here, with no turn. A Draft finished this way was discarded.</summary>
+    /// <summary>Finish (18b.5): read-only from here, with no turn. A Draft finished this way was discarded; an Open one, finished before the roll, was called off and is hidden from players like a discarded Draft.</summary>
     public Combat Apply(IEvent<CombatFinished> @event) => this with
     {
         Status = CombatStatus.Finished,

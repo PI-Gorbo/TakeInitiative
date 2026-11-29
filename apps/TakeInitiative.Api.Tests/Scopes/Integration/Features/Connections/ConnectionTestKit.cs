@@ -68,7 +68,7 @@ public static class ConnectionTestKit
         var combat = await fixture.CreateCombat(campaignId, name);
         await fixture.AddAsDm(campaignId, combat.Id, combatants);
         fixture.LoginAsUser(Users.DM);
-        await fixture.Roll(campaignId, combat.Id).Ok();
+        await fixture.OpenAndRoll(campaignId, combat.Id).Ok();
         return combat.Id;
     }
 
@@ -77,6 +77,17 @@ public static class ConnectionTestKit
     {
         var combat = await fixture.CreateCombat(campaignId, name);
         await fixture.AddAsDm(campaignId, combat.Id, combatants);
+        return combat.Id;
+    }
+
+    /// <summary>A combat opened, then finished before anyone rolled.</summary>
+    public static async Task<Guid> UnrolledCombat(this AuthenticatedWebAppWithDatabaseFixture fixture, Guid campaignId, string name, params object[] combatants)
+    {
+        var combat = await fixture.CreateCombat(campaignId, name);
+        await fixture.AddAsDm(campaignId, combat.Id, combatants);
+        fixture.LoginAsUser(Users.DM);
+        await fixture.OpenCombat(campaignId, combat.Id).Ok();
+        await fixture.Finish(campaignId, combat.Id).Ok();
         return combat.Id;
     }
 

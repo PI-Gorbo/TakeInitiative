@@ -220,11 +220,12 @@ export const sessionLine = (number: number, date: string, title?: string | null)
     [`Session ${number}`, date, title?.trim()].filter(Boolean).join(" · ");
 
 /**
- * A combat's line (18f): "Live · Round 3" while it runs, else its session and status,
- * "S12 · Finished" or "S12 · Draft".
+ * A combat's line (18f): "Live · Round 3" while it runs, "Live · Open" in its lobby, else
+ * its session and status, "S12 · Finished" or "S12 · Draft".
  */
 export function combatHitLine(card: Pick<CombatCard, "status" | "round">, sessionNumber: number): string {
     if (card.status === "Active") return `Live · Round ${card.round}`;
+    if (card.status === "Open") return "Live · Open";
     return `S${sessionNumber} · ${card.status}`;
 }
 

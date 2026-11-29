@@ -1,6 +1,6 @@
 <template>
     <!-- The Join combat banner (18e.3): above the stream while a combat the viewer can
-         see is live. It names the newest live combat and says how many more there are. -->
+         see is live or open. It names the newest live combat and says how many more there are. -->
     <div
         v-if="banner"
         class="flex shrink-0 items-center gap-2 border-b border-gold/40 bg-gold/10 px-3 py-1 text-sm"
@@ -8,8 +8,11 @@
         <p class="min-w-0 flex-1 truncate">
             <span aria-hidden="true">⚔ </span>
             <span class="font-semibold">{{ banner.combat.name }}</span>
-            is live
-            <span class="text-muted-foreground">· Round {{ banner.combat.round }}</span>
+            <template v-if="banner.combat.status === 'Open'">is open</template>
+            <template v-else>
+                is live
+                <span class="text-muted-foreground">· Round {{ banner.combat.round }}</span>
+            </template>
             <span
                 v-if="banner.more > 0"
                 class="text-muted-foreground">
@@ -42,6 +45,6 @@
     const props = defineProps<{ campaignId: string }>();
 
     // The live combats, which pushes keep current (18c.2).
-    const liveQuery = useQuery(getCombatsQuery(() => props.campaignId, { status: ["Active"] }));
+    const liveQuery = useQuery(getCombatsQuery(() => props.campaignId, { status: ["Open", "Active"] }));
     const banner = computed(() => liveCombatBanner(liveQuery.data.value?.combats));
 </script>

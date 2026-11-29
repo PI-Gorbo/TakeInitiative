@@ -63,10 +63,12 @@ public static class CombatWrite
         where TRequest : notnull
     {
         var store = session.DocumentStore;
+        Combat before;
         for (var attempt = 1; ; attempt++)
         {
             await using var write = store.LightweightSession().WithProvenanceOf(session);
             var (stream, combat) = await endpoint.Open(write, campaign.Id, combatId, caller, ct);
+            before = combat;
             var events = await decide(combat);
             if (events.Count == 0)
             {
@@ -88,7 +90,7 @@ public static class CombatWrite
         }
 
         var saved = (await session.LoadAsync<Combat>(combatId, ct))!;
-        await hub.NotifyCombatChanged(session, campaign, saved, ct);
+        await hub.NotifyCombatChanged(session, campaign, saved, ct, before);
         await endpoint.HttpContext.Response.SendAsync(await CombatEntries.ViewFor(session, saved, caller, ct), cancellation: ct);
     }
 

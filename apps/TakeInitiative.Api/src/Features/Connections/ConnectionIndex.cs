@@ -8,7 +8,7 @@ namespace TakeInitiative.Api.Features.Connections;
 /// </summary>
 /// <param name="Entries">The campaign's listed entries the viewer can see, by id.</param>
 /// <param name="Notes">The note sources read (projections, no text), for the graph's mention counts.</param>
-/// <param name="Combats">The started combats read, by id, for drawing a combat as evidence.</param>
+/// <param name="Combats">The rolled combats read, by id, for drawing a combat as evidence.</param>
 /// <param name="Pairs">Every connection among the sources read.</param>
 public record ConnectionRead(
     IReadOnlyDictionary<Guid, Entry> Entries,
@@ -24,8 +24,8 @@ public record ConnectionRead(
 /// <item>notes: <see cref="SessionNoteVisibility.VisibleTo"/>, as <see cref="NoteMentions"/>;</item>
 /// <item>blocks: <see cref="ArticleView.VisibleBlocks"/> of the listed entries the viewer can see
 /// (<see cref="EntryVisibility.Listed"/>), each with the article's own entry joined to it;</item>
-/// <item>combats: started ones only (a Draft is a plan, not a fact, and a discarded Draft never
-/// started), through <see cref="CombatView.VisibleCombatants"/>, so a hidden combatant connects
+/// <item>combats: rolled ones only (a Draft is a plan, not a fact, and a lobby, or one finished
+/// before the roll, never fought), through <see cref="CombatView.VisibleCombatants"/>, so a hidden combatant connects
 /// nothing for a player (invariant 8).</item>
 /// </list>
 /// </summary>
@@ -51,7 +51,7 @@ public static class ConnectionIndex
 
         var combats = await session.Query<Combat>()
             .Where(c => c.CampaignId == campaignId)
-            .Where(c => c.StartedAt != null)
+            .Where(c => c.Round >= 1)
             .Where(MentionIndex.MentioningAny<Combat>(nameof(Combat.EntryIds), ids))
             .ToListAsync(ct);
 
@@ -78,21 +78,20 @@ public static class ConnectionIndex
 
         var combats = await session.Query<Combat>()
             .Where(c => c.CampaignId == campaignId)
-            .Where(c => c.StartedAt != null)
+            .Where(c => c.Round >= 1)
             .ToListAsync(ct);
 
         return Pair(entries, notes, entries.Where(e => e.ArticleMentionIds.Length > 0), combats, viewer);
     }
 
-    /// <summary>The sources, as the viewer sees them, paired up. Pure, so the unit tests can drive it.</summary>
+    /// <summary>The sources, as the viewer sees them, paired up; <paramref name="combats"/> are rolled ones. Pure, so the unit tests can drive it.</summary>
     public static ConnectionRead Pair(
         IReadOnlyList<Entry> entries, IReadOnlyList<NoteMentions> notes, IEnumerable<Entry> articles,
         IReadOnlyList<Combat> combats, Member viewer)
     {
-        var started = combats.Where(c => c.StartedAt is not null && c.Status != CombatStatus.Draft).ToList();
         var sources = NoteSources(notes)
             .Concat(articles.SelectMany(e => BlockSources(e, viewer)))
-            .Concat(started.Select(c => CombatSource(c, viewer)));
+            .Concat(combats.Select(c => CombatSource(c, viewer)));
 
         var pairs = ConnectionPairs.From(
             sources,
@@ -102,7 +101,7 @@ public static class ConnectionIndex
         return new ConnectionRead(
             entries.ToDictionary(e => e.Id),
             notes,
-            started.ToDictionary(c => c.Id),
+            combats.ToDictionary(c => c.Id),
             pairs);
     }
 
@@ -122,7 +121,7 @@ public static class ConnectionIndex
             .Select(b => new ConnectionSource(
                 EvidenceKind.Block, b.Id, [entry.Id, .. MentionParser.EntryIds(b.Text)], null, entry.Id));
 
-    /// <summary>A started combat, naming the entries of the combatants the viewer can see.</summary>
+    /// <summary>A rolled combat, naming the entries of the combatants the viewer can see.</summary>
     public static ConnectionSource CombatSource(Combat combat, Member viewer)
         => new(
             EvidenceKind.Combat,

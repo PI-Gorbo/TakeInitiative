@@ -16,9 +16,9 @@ namespace TakeInitiative.Api.Features.Combats;
 /// </summary>
 public static class CombatView
 {
-    /// <summary>Whether <paramref name="viewer"/> may see the combat at all: players only once it has started.</summary>
+    /// <summary>Whether <paramref name="viewer"/> may see the combat at all: players per <see cref="Combat.SeenByPlayers"/>.</summary>
     public static bool CanSee(Combat combat, Member viewer)
-        => viewer.Role == Role.DM || combat.StartedAt is not null;
+        => viewer.Role == Role.DM || combat.IsSeenByPlayers;
 
     /// <summary>Whether <paramref name="viewer"/> may see this combatant's row.</summary>
     public static bool CanSee(Combatant combatant, Member viewer)

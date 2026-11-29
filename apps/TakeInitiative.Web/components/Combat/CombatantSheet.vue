@@ -70,7 +70,7 @@
                                 v-if="fields.initiative"
                                 :modelValue="edit.initiative"
                                 label="Initiative"
-                                :nullable="fields.dmFields"
+                                :nullable="fields.dmFields || combat.status === 'Open'"
                                 :min="COMBAT_INITIATIVE_MIN"
                                 :max="COMBAT_INITIATIVE_MAX"
                                 :placeholder="
@@ -239,7 +239,6 @@
 </template>
 
 <script setup lang="ts">
-    import { useQueryClient } from "@tanstack/vue-query";
     import { ArrowDown, ArrowUp, EyeOff, Trash2, X } from "lucide-vue-next";
     import {
         DialogClose,
@@ -262,16 +261,11 @@
         combatantSheetFields,
         moveByOne,
         splitCombatants,
-        withCombatantEdit,
         withMaxHp,
         type CombatantEdit,
     } from "~/utils/combat";
     import type { EntryViewer } from "~/utils/entries";
-    import {
-        applyCombatResponse,
-        deleteCombatantMutation,
-        getCombatQueryKey,
-    } from "~/utils/queries/combats";
+    import { deleteCombatantMutation } from "~/utils/queries/combats";
 
     const props = defineProps<{
         campaignId: string;
@@ -288,8 +282,6 @@
 
     const id = useId();
     const keyboardInset = useKeyboardInset();
-    const queryClient = useQueryClient();
-    const api = useApi();
 
     const combatant = computed(() =>
         combatantId.value
@@ -357,40 +349,10 @@
         else nextTick(() => closeButton.value?.$el?.focus?.());
     }
 
-    // Saving (18d.5). Each change lands in the cache first, so a second tap builds on
-    // the first. The PUTs go one at a time, in order, and only the last response is
-    // written back, so an earlier one never undoes a later change on screen.
-    let queue: Promise<void> = Promise.resolve();
-    let inFlight = 0;
+    const saveCombatant = useCombatantSave();
     function save(change: (edit: CombatantEdit) => CombatantEdit) {
         const c = combatant.value;
-        if (!c) return;
-        const next = change(combatantEdit(c));
-        const campaignId = props.campaignId;
-        const combatId = props.combat.id;
-        const key = getCombatQueryKey(campaignId, combatId);
-        queryClient.setQueryData<Combat>(
-            key,
-            (old) => old && withCombatantEdit(old, c.id, next)
-        );
-        inFlight++;
-        queue = queue.then(async () => {
-            try {
-                const response = await api.combat.putCombatant({
-                    campaignId,
-                    combatId,
-                    combatantId: c.id,
-                    ...next,
-                });
-                if (inFlight === 1)
-                    applyCombatResponse(queryClient, campaignId, response);
-            } catch (err) {
-                toast.error(apiErrorMessage(err, `Could not save ${c.name}.`));
-                void queryClient.invalidateQueries({ queryKey: key });
-            } finally {
-                inFlight--;
-            }
-        });
+        if (c) saveCombatant(props.campaignId, props.combat.id, c, change);
     }
 
     function renameFrom(event: Event) {

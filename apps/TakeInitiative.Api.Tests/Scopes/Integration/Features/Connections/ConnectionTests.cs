@@ -55,6 +55,19 @@ public class ConnectionTests : IClassFixture<RecordingHubFixture>
     }
 
     [Fact]
+    public async Task ACombatFinishedBeforeTheRoll_ConnectsNothing()
+    {
+        var campaign = await TestCampaign.Create(fixture, "Connections unrolled", withSecondPlayer: false);
+        var gundren = await fixture.Entry(Users.DM, campaign.Id, "Gundren");
+        var goblin = await fixture.Entry(Users.DM, campaign.Id, "Goblin");
+
+        await fixture.UnrolledCombat(campaign.Id, "Called off", new { entryId = gundren.Id }, new { entryId = goblin.Id });
+
+        (await fixture.ConnectionsOf(Users.DM, campaign.Id, gundren.Id)).Should().BeEmpty();
+        (await fixture.ConnectionsOf(Users.Player, campaign.Id, gundren.Id)).Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task BlocksOnly_HaveNoLastAt_AndBlocksInOneArticleDoNotJoinEachOther()
     {
         var campaign = await TestCampaign.Create(fixture, "Connections blocks", withSecondPlayer: false);

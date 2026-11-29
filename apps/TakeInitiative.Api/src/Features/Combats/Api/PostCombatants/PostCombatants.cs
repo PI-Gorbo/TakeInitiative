@@ -64,10 +64,10 @@ public class PostCombatantsRequestValidator : Validator<PostCombatantsRequest>
 /// <summary>
 /// Adds waiting combatants with one <see cref="CombatantsAdded"/> (18a.3, 18a.4).
 /// <list type="bullet">
-/// <item>DMs add any, in a Draft or Active combat: entries they can see, or plain names.</item>
+/// <item>DMs add any, in a Draft, Open or Active combat: entries they can see, or plain names.</item>
 /// <item>A player adds one combatant a call: a Character entry they have claimed, with nothing
-/// else set, and not one already in the combat. A player only sees a started combat, so this
-/// is an Active one.</item>
+/// else set, and not one already in the combat. A player only sees an opened combat, so this
+/// is an Open or Active one.</item>
 /// </list>
 /// </summary>
 public class PostCombatants(IDocumentSession session, IHubContext<CampaignHub> hub, IDiceRoller dice)

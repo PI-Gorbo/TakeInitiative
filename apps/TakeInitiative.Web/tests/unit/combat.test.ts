@@ -7,6 +7,7 @@ import type {
     EntrySummary,
 } from "~/utils/api/types";
 import {
+    canTypeInitiative,
     combatActions,
     combatantRequests,
     combatStatusLabel,
@@ -15,6 +16,7 @@ import {
     groupCombats,
     hpBand,
     hpView,
+    lobbyCombatants,
     myCharacterCandidates,
     parseAddCombatants,
     rollLabel,
@@ -251,6 +253,34 @@ describe("the order", () => {
         expect(waiting.map((c) => c.id)).toEqual(["goblin-2"]);
     });
 
+    it("groups the lobby's player characters apart from everyone else, rolled or waiting", () => {
+        const { players, others } = lobbyCombatants(
+            combat({
+                combatants: [
+                    combatant("goblin-1", { initiative: 17 }),
+                    combatant("brynn", { ownerMemberId: "p1", initiative: 12 }),
+                    combatant("goblin-2", { initiative: null, waiting: true }),
+                    combatant("ash", {
+                        ownerMemberId: "p2",
+                        initiative: null,
+                        waiting: true,
+                    }),
+                ],
+            })
+        );
+        expect(players.map((c) => c.id)).toEqual(["brynn", "ash"]);
+        expect(others.map((c) => c.id)).toEqual(["goblin-1", "goblin-2"]);
+    });
+
+    it("lets a player type their own initiative only while the combat is Open", () => {
+        const brynn = combatant("brynn", { ownerMemberId: "P1" });
+        const open = combat({ status: "Open" });
+        expect(canTypeInitiative(open, brynn, BRYNN_PLAYER)).toBe(true);
+        expect(canTypeInitiative(open, brynn, OTHER_PLAYER)).toBe(false);
+        expect(canTypeInitiative(open, combatant("goblin-1"), DM)).toBe(false);
+        expect(canTypeInitiative(combat(), brynn, BRYNN_PLAYER)).toBe(false);
+    });
+
     it("finds the turn's combatant", () => {
         expect(turnCombatant(combat())?.name).toBe("Goblin 1");
         expect(
@@ -308,7 +338,7 @@ describe("HP", () => {
 // ── Actions per role and status ──────────────────────────────────────────────
 
 describe("actions", () => {
-    it("gives a DM Add, Start combat and Finish on a Draft, and no bar", () => {
+    it("gives a DM Add, Open combat and Finish on a Draft, and no bar", () => {
         const draft = combat({
             status: "Draft",
             round: 0,
@@ -317,9 +347,55 @@ describe("actions", () => {
         });
         expect(combatActions(draft, DM)).toEqual({
             add: true,
-            roll: "Start combat",
+            open: true,
+            roll: null,
             finish: true,
             addMyCharacter: false,
+            rollMine: false,
+            endTurn: null,
+        });
+    });
+
+    const lobby = (extra: Partial<Combat> = {}) =>
+        combat({
+            status: "Open",
+            round: 0,
+            turnCombatantId: null,
+            startedAt: null,
+            ...extra,
+        });
+
+    it("gives a DM Roll initiative on an Open combat, even with nobody waiting", () => {
+        expect(combatActions(lobby(), DM)).toEqual({
+            add: true,
+            open: false,
+            roll: "Roll initiative",
+            finish: true,
+            addMyCharacter: false,
+            rollMine: false,
+            endTurn: null,
+        });
+        expect(rollLabel(lobby({ combatants: [combatant("a")] }))).toBe(
+            "Roll initiative"
+        );
+    });
+
+    it("gives a player Add my character on an Open combat, but no Roll my initiative", () => {
+        const waiting = lobby({
+            combatants: [
+                combatant("brynn", {
+                    ownerMemberId: "p1",
+                    waiting: true,
+                    initiative: null,
+                }),
+            ],
+        });
+        expect(combatActions(waiting, BRYNN_PLAYER)).toEqual({
+            add: false,
+            open: false,
+            roll: null,
+            finish: false,
+            addMyCharacter: true,
             rollMine: false,
             endTurn: null,
         });
@@ -368,6 +444,7 @@ describe("actions", () => {
         });
         expect(combatActions(waiting, BRYNN_PLAYER)).toMatchObject({
             add: false,
+            open: false,
             roll: null,
             finish: false,
             addMyCharacter: true,
@@ -381,6 +458,7 @@ describe("actions", () => {
         for (const viewer of [DM, BRYNN_PLAYER]) {
             expect(combatActions(done, viewer)).toEqual({
                 add: false,
+                open: false,
                 roll: null,
                 finish: false,
                 addMyCharacter: false,
@@ -431,9 +509,14 @@ describe("the list", () => {
             }),
             summary("draft", { status: "Draft", round: 0 }),
             summary("live"),
+            summary("lobby", {
+                status: "Open",
+                round: 0,
+                createdAt: "2026-09-02T00:00:00Z",
+            }),
         ];
         const dm = groupCombats(list, true);
-        expect(dm.live.map((s) => s.id)).toEqual(["live"]);
+        expect(dm.live.map((s) => s.id)).toEqual(["lobby", "live"]);
         expect(dm.drafts.map((s) => s.id)).toEqual(["draft"]);
         expect(dm.finished.map((s) => s.id)).toEqual(["new", "old"]);
         expect(groupCombats(list, false).drafts).toEqual([]);
@@ -461,6 +544,12 @@ describe("the list", () => {
             "Round 3"
         );
         expect(combatStatusLabel({ status: "Draft", round: 0 })).toBe("Draft");
+        expect(combatStatusLabel({ status: "Open", round: 0 })).toBe("Open");
+        expect(
+            combatSummaryLine(
+                summary("a", { status: "Open", round: 0, combatantCount: 2 })
+            )
+        ).toBe("Open · 2 combatants");
     });
 
     it("upserts a pushed summary, and drops one a filtered list does not want", () => {

@@ -132,7 +132,7 @@ public class CombatTests : IClassFixture<RecordingHubFixture>
         var combat = await fixture.CreateCombat(campaign.Id);
         await fixture.AddAsDm(campaign.Id, combat.Id, new { name = "Goblin", initiativeRoll = "12" });
         fixture.LoginAsUser(Users.DM);
-        var started = (await fixture.Roll(campaign.Id, combat.Id).Ok()).Combat;
+        var started = (await fixture.OpenAndRoll(campaign.Id, combat.Id).Ok()).Combat;
 
         fixture.LoginAsUser(Users.Player);
         (await fixture.Finish(campaign.Id, combat.Id)).Status.Should().Be(403, "only a DM finishes");
@@ -173,5 +173,25 @@ public class CombatTests : IClassFixture<RecordingHubFixture>
         fixture.LoginAsUser(Users.Player);
         (await fixture.GetCombats(campaign.Id)).As<GetCombatsResponse>().Combats.Should().BeEmpty();
         (await fixture.GetCombat(campaign.Id, combat.Id)).Status.Should().Be(404);
+    }
+
+    [Fact]
+    public async Task FinishingAnOpenCombat_BeforeTheRoll_HidesIt_AndAfterTheRoll_IsARealFinish()
+    {
+        var campaign = await TestCampaign.Create(fixture, "Combat finish open", withSecondPlayer: false);
+        var calledOff = await fixture.CreateCombat(campaign.Id, "Called off");
+        var fought = await fixture.CreateCombat(campaign.Id, "Fought");
+        fixture.LoginAsUser(Users.DM);
+        await fixture.OpenCombat(campaign.Id, calledOff.Id).Ok();
+        await fixture.OpenAndRoll(campaign.Id, fought.Id).Ok();
+
+        var finished = (await fixture.Finish(campaign.Id, calledOff.Id).Ok()).Combat;
+        (finished.Status, finished.Round, finished.TurnCombatantId).Should().Be((CombatStatus.Finished, 0, (Guid?)null));
+        var ran = (await fixture.Finish(campaign.Id, fought.Id).Ok()).Combat;
+        (ran.Status, ran.Round).Should().Be((CombatStatus.Finished, 1));
+
+        fixture.LoginAsUser(Users.Player);
+        (await fixture.GetCombats(campaign.Id)).As<GetCombatsResponse>().Combats.Select(c => c.Id)
+            .Should().Equal([fought.Id], "one never rolled is gone, like a discarded Draft");
     }
 }

@@ -1,16 +1,18 @@
 <template>
     <!-- Waiting combatants (18c.4): no initiative yet, in the order they were added. The
          next roll places them. Each shows its roll when the viewer may read it. Tapping one
-         the viewer may edit opens its sheet (18d.1), where a typed initiative places it. -->
+         the viewer may edit opens its sheet (18d.1), where a typed initiative places it.
+         An Open combat's lobby lists its groups with this too, with an initiative field on
+         the viewer's own rows. -->
     <section
         v-if="combatants.length > 0"
-        aria-labelledby="waiting-heading"
+        :aria-labelledby="headingId"
         class="flex flex-col gap-2">
         <div class="flex items-center gap-2">
             <h3
-                id="waiting-heading"
+                :id="headingId"
                 class="flex-1 text-sm font-semibold text-muted-foreground">
-                Waiting · {{ combatants.length }}
+                {{ title ?? "Waiting" }} · {{ combatants.length }}
             </h3>
             <slot name="action" />
         </div>
@@ -49,12 +51,39 @@
                     </span>
                     <CombatCombatantHp :combatant="combatant" />
                     <span
+                        v-if="combatant.ac != null"
+                        class="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs tabular-nums">
+                        AC {{ combatant.ac }}
+                    </span>
+                    <span
+                        v-if="
+                            combatant.initiative != null &&
+                            !canEditInitiative?.(combatant)
+                        "
+                        class="shrink-0 rounded bg-muted px-1.5 py-0.5 text-xs font-semibold tabular-nums"
+                        :aria-label="`Initiative ${combatant.initiative}`">
+                        {{ combatant.initiative }}
+                    </span>
+                    <span
                         v-if="combatant.initiativeRoll"
                         class="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-xs"
                         :aria-label="`Rolls ${combatant.initiativeRoll}`">
                         🎲 {{ combatant.initiativeRoll }}
                     </span>
                 </span>
+                <CombatNumberField
+                    v-if="canEditInitiative?.(combatant)"
+                    class="relative w-24 shrink-0"
+                    :modelValue="combatant.initiative ?? null"
+                    label="Initiative"
+                    nullable
+                    :min="COMBAT_INITIATIVE_MIN"
+                    :max="COMBAT_INITIATIVE_MAX"
+                    placeholder="–"
+                    @update:modelValue="
+                        (initiative) =>
+                            emit('initiative', combatant.id, initiative)
+                    " />
             </li>
         </ul>
     </section>
@@ -64,12 +93,24 @@
     import { EyeOff } from "lucide-vue-next";
     import type { Combatant } from "~/utils/api/types";
     import { entryHref } from "~/utils/article";
+    import {
+        COMBAT_INITIATIVE_MAX,
+        COMBAT_INITIATIVE_MIN,
+    } from "~/utils/combat";
 
     defineProps<{
         campaignId: string;
         combatants: Combatant[];
+        /** The heading, "Waiting" by default. */
+        title?: string;
         /** Whether the viewer may open a combatant's sheet (18d.1). */
         canOpen: (combatant: Combatant) => boolean;
+        /** Whether the row takes a typed initiative (the viewer's own, in the lobby). */
+        canEditInitiative?: (combatant: Combatant) => boolean;
     }>();
-    const emit = defineEmits<{ open: [combatantId: string] }>();
+    const emit = defineEmits<{
+        open: [combatantId: string];
+        initiative: [combatantId: string, initiative: number | null];
+    }>();
+    const headingId = useId();
 </script>

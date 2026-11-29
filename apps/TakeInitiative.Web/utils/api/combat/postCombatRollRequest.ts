@@ -1,8 +1,8 @@
 import type { AxiosInstance } from "axios";
 import type { ApiPathParams, ApiResponse } from "../types";
 
-// Post Combat Roll (18b.1): a DM rolls every waiting combatant, and the first roll starts the
-// combat. A player rolls only their own, in an Active combat.
+// Post Combat Roll (18b.1): a DM rolls every waiting combatant, and the roll on an Open
+// combat starts it. A player rolls only their own, in an Active combat.
 export type PostCombatRollRequest = ApiPathParams<"PostCombatRoll">;
 export type PostCombatRollResponse = ApiResponse<"PostCombatRoll">;
 export function postCombatRollRequest(axios: AxiosInstance) {

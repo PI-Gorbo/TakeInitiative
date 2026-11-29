@@ -81,6 +81,7 @@
     import { useQuery } from "@tanstack/vue-query";
     import {
         Dices,
+        DoorOpen,
         Flag,
         Pencil,
         SkipForward,
@@ -138,6 +139,7 @@
 
     const KIND_ICONS: Record<CombatHistoryItem["kind"], Component> = {
         Created: Swords,
+        Opened: DoorOpen,
         CombatantsAdded: UserPlus,
         CombatantEdited: Pencil,
         CombatantRemoved: UserMinus,

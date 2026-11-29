@@ -16,13 +16,14 @@ public record PostCombatRollRequest
 /// <summary>
 /// Rolls initiative (18b.1) with one <see cref="InitiativeRolled"/>.
 /// <list type="bullet">
-/// <item>A DM rolls every waiting combatant. A player rolls only their own waiting ones, and
-/// only in an Active combat (a player never sees a Draft).</item>
-/// <item>The first roll starts the combat: a Draft becomes Active in round 1, moves to the
-/// current session, and the turn goes to the top of the order. It starts with no combatants
-/// too.</item>
+/// <item>A Draft is not rolled: it is opened first (409).</item>
+/// <item>The first roll, a DM's on an Open combat (players get 403), starts it: every waiting
+/// combatant is rolled, initiatives already typed in stay, it becomes Active in round 1, moves to
+/// the current session, and the turn goes to the top of the order. It starts with nothing
+/// waiting, or no combatants, too.</item>
 /// <item>Later rolls slot the late joiners in by sort, without re-rolling anyone, and the turn
-/// stays where it was. With nothing waiting, it is a 200 that appends nothing.</item>
+/// stays where it was. A DM rolls every waiting combatant, a player only their own. With
+/// nothing waiting, it is a 200 that appends nothing.</item>
 /// </list>
 /// </summary>
 public class PostCombatRoll(IDocumentSession session, IHubContext<CampaignHub> hub, IDiceRoller dice)
@@ -43,11 +44,14 @@ public class PostCombatRoll(IDocumentSession session, IHubContext<CampaignHub> h
 
         await this.Write(session, hub, campaign, req.CombatId, member, combat =>
         {
-            var starting = combat.Status == CombatStatus.Draft;
-            if (starting && member.Role != Role.DM)
+            if (combat.Status == CombatStatus.Draft)
             {
-                // Unreachable: a player cannot see a Draft, so Write has already answered 404.
-                ThrowError("Only a DM can start a combat.", StatusCodes.Status403Forbidden);
+                ThrowError("Open the combat before rolling initiative.", StatusCodes.Status409Conflict);
+            }
+            var starting = combat.Status == CombatStatus.Open;
+            if (starting)
+            {
+                this.RequireDm(member, "Only a DM can start a combat.");
             }
 
             var waiting = CombatOrder.Waiting(combat)

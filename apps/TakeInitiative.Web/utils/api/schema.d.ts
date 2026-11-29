@@ -964,6 +964,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/campaigns/{campaignId}/combats/{combatId}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PostCombatOpen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/campaigns/{campaignId}/combats/{combatId}/roll": {
         parameters: {
             query?: never;
@@ -1274,7 +1290,7 @@ export interface components {
             combatants: components["schemas"]["CombatCardCombatant"][];
         };
         /** @enum {string} */
-        CombatStatus: "Draft" | "Active" | "Finished";
+        CombatStatus: "Draft" | "Open" | "Active" | "Finished";
         CombatCardCombatant: {
             name: string;
             /** Format: guid */
@@ -2007,7 +2023,7 @@ export interface components {
             text: string;
         };
         /** @enum {string} */
-        CombatHistoryKind: "Created" | "CombatantsAdded" | "CombatantEdited" | "CombatantRemoved" | "InitiativeRolled" | "TurnEnded" | "Finished";
+        CombatHistoryKind: "Created" | "Opened" | "CombatantsAdded" | "CombatantEdited" | "CombatantRemoved" | "InitiativeRolled" | "TurnEnded" | "Finished";
         GetCombatHistoryRequest: Record<string, never>;
         GetCombatsResponse: {
             combats: components["schemas"]["CombatSummaryResponse"][];
@@ -2068,6 +2084,7 @@ export interface components {
             round: number;
         };
         PostCombatFinishRequest: Record<string, never>;
+        PostCombatOpenRequest: Record<string, never>;
         PostCombatRollRequest: Record<string, never>;
         PutCombatantRequest: {
             name: string;
@@ -4606,6 +4623,43 @@ export interface operations {
         };
     };
     PostCombatFinish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                campaignId: string;
+                combatId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CombatResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PostCombatOpen: {
         parameters: {
             query?: never;
             header?: never;

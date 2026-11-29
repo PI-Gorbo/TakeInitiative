@@ -113,6 +113,17 @@ public static class CombatTestKit
     public static Task<Reply> Roll(this IWebAppClient client, Guid campaignId, Guid combatId)
         => client.Call(HttpMethod.Post, CombatUrl(campaignId, combatId, "roll"));
 
+    public static Task<Reply> OpenCombat(this IWebAppClient client, Guid campaignId, Guid combatId)
+        => client.Call(HttpMethod.Post, CombatUrl(campaignId, combatId, "open"));
+
+    /// <summary>As the DM, opens a Draft and rolls: the combat starts. Answers the roll.</summary>
+    public static async Task<Reply> OpenAndRoll(this AuthenticatedWebAppWithDatabaseFixture fixture, Guid campaignId, Guid combatId)
+    {
+        fixture.LoginAsUser(Users.DM);
+        await fixture.OpenCombat(campaignId, combatId).Ok();
+        return await fixture.Roll(campaignId, combatId);
+    }
+
     public static Task<Reply> EndTurn(this IWebAppClient client, Guid campaignId, Guid combatId, Guid combatantId, int round)
         => client.Call(HttpMethod.Post, CombatUrl(campaignId, combatId, "end-turn"), new { combatantId, round });
 
@@ -135,8 +146,8 @@ public static class CombatTestKit
     public static CombatantResponse Named(this CombatResponse combat, string name) => combat.Combatants.Single(c => c.Name == name);
 
     /// <summary>
-    /// Starts a combat the way 18b's first roll will: one <see cref="InitiativeRolled"/> giving
-    /// each named combatant its initiative. 18a has no roll endpoint, so it is appended here.
+    /// Starts a combat with one <see cref="InitiativeRolled"/> on the Draft, giving each named
+    /// combatant its initiative: a stream from before opening, which must still replay.
     /// </summary>
     public static async Task Start(this AuthenticatedWebAppWithDatabaseFixture fixture, Guid combatId, IReadOnlyDictionary<Guid, int> initiatives)
     {

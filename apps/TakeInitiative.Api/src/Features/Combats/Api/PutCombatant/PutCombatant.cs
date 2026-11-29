@@ -64,7 +64,7 @@ public class PutCombatantRequestValidator : Validator<PutCombatantRequest>
 /// <summary>
 /// Replaces a combatant's editable state with one <see cref="CombatantEdited"/>; the same state
 /// appends nothing. DMs edit every field. A player edits only their own combatant, and only
-/// its HP, max HP, conditions and, while it waits, its initiative: sending any other field
+/// its HP, max HP, conditions and, while the combat is Open or it waits, its initiative: sending any other field
 /// changed is a 403. Edits are last-write-wins per combatant (18's Notes).
 /// </summary>
 public class PutCombatant(IDocumentSession session, IHubContext<CampaignHub> hub) : Endpoint<PutCombatantRequest, CombatResponse>
@@ -92,7 +92,7 @@ public class PutCombatant(IDocumentSession session, IHubContext<CampaignHub> hub
                 PlayersSee: req.PlayersSee,
                 Conditions: req.Conditions.Select(c => Condition.Of(c.Label, c.Note)).ToList());
 
-            var forbidden = CombatAccess.ForbiddenChanges(combatant.State, state, member);
+            var forbidden = CombatAccess.ForbiddenChanges(combat.Status, combatant.State, state, member);
             if (forbidden.Count > 0)
             {
                 ThrowError($"Players can't change these on their combatant: {string.Join(", ", forbidden)}.", StatusCodes.Status403Forbidden);
